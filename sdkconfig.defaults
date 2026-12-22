@@ -93,3 +93,9 @@ CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
 # stack and crashed the frame. Nothing it parses nests deeper than 4 (GitHub
 # release metadata); 8 leaves room.
 CONFIG_CJSON_NESTING_LIMIT=8
+
+# DIAGNOSTIC BUILD ONLY, not for upstream: log which tasks hold internal RAM
+# at its low point (main/heap_watch.c, docs/DEV.md)
+CONFIG_HEAP_TASK_TRACKING=y
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=6144
