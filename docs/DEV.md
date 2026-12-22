@@ -233,6 +233,24 @@ The dump is erased once its record is saved, so it can't be pulled over USB
 afterwards; a dump the firmware can't summarise stays in flash for
 `idf.py coredump-info`.
 
+### Hangs and the end of the debug log
+
+A wake that hangs instead of crashing restarts the frame on its own, and that
+restart is reported like a crash (`abort()` with "hang guard" in the record):
+
+- a timer, rotate or clear wake still running after 15 minutes
+  (`WAKE_POLICY_WAKE_DEADLINE_SEC`), or a sleep entry after 2 minutes;
+- on a wake with the auto-sleep countdown (the wake button, power-on), the
+  countdown task stopping for 15 seconds (the task watchdog).
+
+The debug log keeps its newest ~3 KB in RTC memory as well, which survives a
+panic, a watchdog reset and deep sleep, but not a power cut. When the file
+missed some of it (lines still waiting to be written when the frame hung or
+crashed, or writes that failed), the next boot appends them, between
+`[debug_log: N byte(s) the last boot never saved, before a <reset> reset ...]`
+and `[debug_log: end of the last boot's lines]`. Warnings and errors are
+written to the file as they happen.
+
 ### Common Issues
 
 **Build fails with component errors:**

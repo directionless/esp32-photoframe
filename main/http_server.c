@@ -34,6 +34,7 @@
 #include "esp_vfs.h"
 #include "freertos/task.h"
 #include "ha_integration.h"
+#include "heap_log.h"
 #include "http_auth.h"
 #include "http_upload.h"
 #include "image_processor.h"
@@ -2781,4 +2782,5 @@ void http_server_set_ready(void)
 {
     system_ready = true;
     ESP_LOGI(TAG, "System marked as ready for HTTP requests");
+    heap_log(TAG, "with the web server up");
 }

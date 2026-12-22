@@ -25,6 +25,7 @@
 #include "esp_vfs_dev.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "heap_log.h"
 #include "reset_reason.h"
 
 #ifdef CONFIG_EXT_RTC_ENABLED
@@ -262,6 +263,7 @@ static void startup_online_work(void)
     ESP_LOGI(TAG, "Sending online notification to Home Assistant");
     bool install_requested = false;
     ha_notify_online(NULL, &install_requested);
+    heap_log(TAG, "after the online notification");
 
     // Delay OTA check to avoid competing with boot-time network activity
     vTaskDelay(pdMS_TO_TICKS(10000));
