@@ -34,6 +34,20 @@ bool wake_policy_wifi_performance(bool deep_sleep_enabled, wakeup_source_t sourc
 // can take longer than the countdown).
 bool wake_policy_starts_sleep_timer(wakeup_source_t source);
 
+// The longest a wake without the countdown may run: a fetch, a panel refresh,
+// a config window and an update install (OTA_WAKE_INSTALL_MAX_SEC) fit well
+// inside. Past it the frame is stuck, and restarts rather than hang until the
+// battery is pulled.
+#define WAKE_POLICY_WAKE_DEADLINE_SEC (15 * 60)
+
+// Going to sleep: a panel redraw and the Home Assistant notify fit inside.
+#define WAKE_POLICY_SLEEP_ENTRY_DEADLINE_SEC 120
+
+// Seconds this wake may run before it counts as stuck, or 0 for no limit:
+// wakes with the auto-sleep countdown have the task watchdog on the countdown
+// instead, as someone may be using the web UI.
+uint32_t wake_policy_wake_deadline_sec(wakeup_source_t source);
+
 // Whether a timer wake this far off its expected time should resync the
 // clock (more than 30 s either way)
 bool wake_policy_drift_needs_sync(time_t expected, time_t now);

@@ -5,6 +5,8 @@
 #include <esp_log.h>
 #include <esp_pm.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
@@ -22,6 +24,8 @@
 #include "config_manager.h"
 #include "debug_log.h"
 #include "ha_integration.h"
+#include "heap_log.h"
+#include "heap_watch.h"
 #include "network_backoff.h"
 #include "periodic_tasks.h"
 #include "storage.h"
@@ -42,6 +46,41 @@ RTC_DATA_ATTR static time_t network_retry_after = 0;
 static time_t wake_target_boundary = 0;
 
 static const char *TAG = "power_manager";
+
+// Hang guard: a wake that should have ended, or a sleep entry that never
+// finishes, restarts the frame instead of leaving it stuck until the battery is
+// pulled. The restart records a crash, and the debug log's RTC tail keeps the
+// lines before it. The timer is created at init, while internal RAM is still
+// plentiful; creating it later can fail for the very reason a frame is stuck.
+static esp_timer_handle_t s_deadline_timer;
+static const char *s_deadline_what;
+static uint32_t s_deadline_sec;
+
+static void deadline_expired(void *arg)
+{
+    if (!config_manager_get_deep_sleep_enabled()) {
+        // Turned off during this wake: the frame now stays up on purpose
+        ESP_LOGW(TAG, "%s ran past %lu s, but deep sleep is off; not restarting", s_deadline_what,
+                 (unsigned long) s_deadline_sec);
+        return;
+    }
+    ESP_LOGE(TAG, "Stuck: %s still running after %lu s, restarting", s_deadline_what,
+             (unsigned long) s_deadline_sec);
+    heap_log(TAG, "when stuck");
+    heap_watch_log(TAG);
+    esp_system_abort("hang guard: wake ran past its deadline");
+}
+
+static void arm_deadline(const char *what, uint32_t seconds)
+{
+    if (!s_deadline_timer || seconds == 0) {
+        return;
+    }
+    esp_timer_stop(s_deadline_timer);  // fails harmlessly when not running
+    s_deadline_what = what;
+    s_deadline_sec = seconds;
+    esp_timer_start_once(s_deadline_timer, (uint64_t) seconds * 1000000ULL);
+}
 
 // Button wake routing: on the ESP32-S3 every button is an EXT1 "any low" source.
 // The original ESP32's EXT1 only does "all low" or "any high", so its boards
@@ -125,8 +164,15 @@ static void sleep_timer_task(void *arg)
     int64_t last_blink_time = 0;
     int64_t last_log_time = 0;
 
+    // The countdown is what puts an awake frame to sleep: if this loop stops,
+    // the task watchdog restarts the frame (CONFIG_ESP_TASK_WDT_PANIC)
+    bool watched = esp_task_wdt_add(NULL) == ESP_OK;
+
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(1000));
+        if (watched) {
+            esp_task_wdt_reset();
+        }
 
         // Disable modem power save only when someone may be looking (BOOT/cold-boot
         // wake on a deep-sleep frame, or external power); full RX costs ~60-70mA.
@@ -170,6 +216,12 @@ static void sleep_timer_task(void *arg)
                 }
             } else {
                 ESP_LOGI(TAG, "Sleep timeout reached, entering deep sleep");
+                if (watched) {
+                    // Sleep entry can outlast the watchdog (HTTPS notify, panel
+                    // redraw); it has its own deadline
+                    esp_task_wdt_delete(NULL);
+                    watched = false;
+                }
                 power_manager_enter_sleep();
             }
         } else {
@@ -337,6 +389,16 @@ esp_err_t power_manager_init(void)
     board_hal_led_set(BOARD_HAL_LED_POWER, deep_sleep_enabled);
     board_hal_led_set(BOARD_HAL_LED_ACTIVITY, false);
 
+    esp_timer_create_args_t deadline_args = {
+        .callback = deadline_expired,
+        .name = "hang_guard",
+    };
+    if (esp_timer_create(&deadline_args, &s_deadline_timer) != ESP_OK) {
+        ESP_LOGW(TAG, "No hang guard this wake: could not create its timer");
+        s_deadline_timer = NULL;
+    }
+    arm_deadline("this wake", wake_policy_wake_deadline_sec(wakeup_source));
+
     // Image generation after a ROTATE or timer wake can take >120s
     if (!wake_policy_starts_sleep_timer(wakeup_source)) {
         ESP_LOGI(TAG, "Woken by ROTATE button, KEY button or timer, disabling auto-sleep timer");
@@ -361,6 +423,8 @@ void power_manager_set_before_sleep(void (*fn)(void))
 
 void power_manager_enter_sleep(void)
 {
+    arm_deadline("sleep entry", WAKE_POLICY_SLEEP_ENTRY_DEADLINE_SEC);
+
     power_manager_disable_auto_light_sleep();
 
     if (s_before_sleep) {
@@ -369,6 +433,7 @@ void power_manager_enter_sleep(void)
 
     // Awake time is what battery life depends on (#121)
     ESP_LOGI(TAG, "Awake for %lld ms this wake", (long long) (esp_timer_get_time() / 1000));
+    heap_watch_log(TAG);
 
     ESP_LOGI(TAG, "Preparing to enter deep sleep mode");
 

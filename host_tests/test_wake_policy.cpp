@@ -7,6 +7,7 @@
 #include <ctime>
 
 extern "C" {
+#include "config.h"
 #include "cron.h"
 #include "network_backoff.h"
 #include "wake_policy.h"
@@ -114,6 +115,24 @@ TEST(WakeSleepTimer, UnattendedWakesSkipTheCountdown)
     EXPECT_FALSE(wake_policy_starts_sleep_timer(WAKEUP_SOURCE_TIMER));
     EXPECT_FALSE(wake_policy_starts_sleep_timer(WAKEUP_SOURCE_ROTATE_BUTTON));
     EXPECT_FALSE(wake_policy_starts_sleep_timer(WAKEUP_SOURCE_CLEAR_BUTTON));
+}
+
+TEST(WakeDeadline, OnlyWakesWithoutTheCountdownHaveOne)
+{
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_TIMER), WAKE_POLICY_WAKE_DEADLINE_SEC);
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_ROTATE_BUTTON),
+              WAKE_POLICY_WAKE_DEADLINE_SEC);
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_CLEAR_BUTTON),
+              WAKE_POLICY_WAKE_DEADLINE_SEC);
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_NONE), 0u);
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_BOOT_BUTTON), 0u);
+    EXPECT_EQ(wake_policy_wake_deadline_sec(WAKEUP_SOURCE_EXT1_UNKNOWN), 0u);
+}
+
+TEST(WakeDeadline, LeavesRoomForAnUpdateInstall)
+{
+    // A fetch, a refresh and the config window on top of the install wait
+    EXPECT_GE(WAKE_POLICY_WAKE_DEADLINE_SEC, OTA_WAKE_INSTALL_MAX_SEC + 5 * 60);
 }
 
 TEST(WakeDrift, MoreThanThirtySecondsEitherWayResyncs)

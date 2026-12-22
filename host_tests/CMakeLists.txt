@@ -176,6 +176,21 @@ target_include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/../main
 )
 
+# The reset reason in /api/system-info and the boot log
+add_executable(
+  reset_reason_test
+  test_reset_reason.cpp
+  ../main/reset_reason.c
+)
+target_link_libraries(reset_reason_test GTest::gtest_main)
+target_include_directories(
+  reset_reason_test
+  PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${CMAKE_CURRENT_SOURCE_DIR}/../main
+)
+gtest_discover_tests(reset_reason_test)
+
 # Station reconnect policy: only an AP that keeps rejecting the credentials
 # fails a connect; an absent one never does
 add_executable(
@@ -611,3 +626,31 @@ firmware_test(wifi_mode_test SOURCES test_wifi_mode.cpp ../main/wifi_mode.c)
 
 # The captive portal DNS answer
 firmware_test(dns_reply_test SOURCES test_dns_reply.cpp ../main/dns_reply.c)
+
+# The heap line: internal RAM and PSRAM apart
+add_executable(
+  heap_report_test
+  test_heap_report.cpp
+  ../main/heap_report.c
+)
+target_link_libraries(heap_report_test GTest::gtest_main)
+target_include_directories(heap_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main)
+gtest_discover_tests(heap_report_test)
+
+add_executable(
+  log_tail_test
+  test_log_tail.cpp
+  ../main/log_tail.c
+)
+target_link_libraries(log_tail_test GTest::gtest_main)
+target_include_directories(log_tail_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main)
+gtest_discover_tests(log_tail_test)
+
+add_executable(
+  heap_watch_report_test
+  test_heap_watch_report.cpp
+  ../main/heap_watch_report.c
+)
+target_link_libraries(heap_watch_report_test GTest::gtest_main)
+target_include_directories(heap_watch_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main)
+gtest_discover_tests(heap_watch_report_test)

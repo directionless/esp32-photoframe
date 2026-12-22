@@ -60,6 +60,11 @@ bool wake_policy_starts_sleep_timer(wakeup_source_t source)
              source == WAKEUP_SOURCE_TIMER);
 }
 
+uint32_t wake_policy_wake_deadline_sec(wakeup_source_t source)
+{
+    return wake_policy_starts_sleep_timer(source) ? 0 : WAKE_POLICY_WAKE_DEADLINE_SEC;
+}
+
 bool wake_policy_drift_needs_sync(time_t expected, time_t now)
 {
     int drift = (int) (now - expected);

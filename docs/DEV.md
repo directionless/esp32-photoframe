@@ -233,6 +233,53 @@ The dump is erased once its record is saved, so it can't be pulled over USB
 afterwards; a dump the firmware can't summarise stays in flash for
 `idf.py coredump-info`.
 
+### Hangs and the end of the debug log
+
+A wake that hangs instead of crashing restarts the frame on its own, and that
+restart is reported like a crash (`abort()` with "hang guard" in the record):
+
+- a timer, rotate or clear wake still running after 15 minutes
+  (`WAKE_POLICY_WAKE_DEADLINE_SEC`), or a sleep entry after 2 minutes;
+- on a wake with the auto-sleep countdown (the wake button, power-on), the
+  countdown task stopping for 15 seconds (the task watchdog).
+
+The debug log keeps its newest ~3 KB in RTC memory as well, which survives a
+panic, a watchdog reset and deep sleep, but not a power cut. When the file
+missed some of it (lines still waiting to be written when the frame hung or
+crashed, or writes that failed), the next boot appends them, between
+`[debug_log: N byte(s) the last boot never saved, before a <reset> reset ...]`
+and `[debug_log: end of the last boot's lines]`. Warnings and errors are
+written to the file as they happen.
+
+### Who holds internal RAM
+
+The heap lines (`Heap before fetch: internal ... free, ... largest, ... min`)
+show how low internal RAM went, not what holds it. A build with these in
+`sdkconfig.defaults` also says that:
+
+```
+CONFIG_HEAP_TASK_TRACKING=y
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=6144
+```
+
+It samples free internal RAM every 20 ms. At each new low, 2 KB or more below
+the last one, it records how much internal RAM each task's allocations hold
+and their largest blocks. Before deep sleep, or when the hang guard fires, it
+logs the lowest of those:
+
+```
+Internal RAM low point: 9120 free, 4096 largest, at 18233 ms (lowest ever 7692, between samples); held by:
+  wifi 34512 B in 52 blocks (largest 16384 6144 4096 1664)
+  ...
+  not in any task's blocks: 61234 B (allocator overhead, static allocations)
+```
+
+A block counts toward the task that allocated it: a task's stack toward the
+task that created it, and Wi-Fi's buffers toward the Wi-Fi or lwIP task.
+Tracking adds a few bytes to every allocation, and the sampling keeps the
+chip from light-sleeping, so this is a build for diagnosis, not for use.
+
 ### Common Issues
 
 **Build fails with component errors:**

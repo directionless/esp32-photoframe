@@ -25,6 +25,9 @@
 #include "esp_vfs_dev.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "heap_log.h"
+#include "heap_watch.h"
+#include "reset_reason.h"
 
 #ifdef CONFIG_EXT_RTC_ENABLED
 #include "ext_rtc.h"
@@ -261,6 +264,7 @@ static void startup_online_work(void)
     ESP_LOGI(TAG, "Sending online notification to Home Assistant");
     bool install_requested = false;
     ha_notify_online(NULL, &install_requested);
+    heap_log(TAG, "after the online notification");
 
     // Delay OTA check to avoid competing with boot-time network activity
     vTaskDelay(pdMS_TO_TICKS(10000));
@@ -664,37 +668,7 @@ void deep_sleep_wake_main(wakeup_source_t wakeup_src)
 
 void app_main(void)
 {
-    esp_reset_reason_t reset_reason = esp_reset_reason();
-    const char *reset_reason_str;
-    switch (reset_reason) {
-    case ESP_RST_POWERON:
-        reset_reason_str = "Power-on reset";
-        break;
-    case ESP_RST_SW:
-        reset_reason_str = "Software reset";
-        break;
-    case ESP_RST_PANIC:
-        reset_reason_str = "Exception/panic";
-        break;
-    case ESP_RST_INT_WDT:
-        reset_reason_str = "Interrupt watchdog";
-        break;
-    case ESP_RST_TASK_WDT:
-        reset_reason_str = "Task watchdog";
-        break;
-    case ESP_RST_WDT:
-        reset_reason_str = "Other watchdog";
-        break;
-    case ESP_RST_DEEPSLEEP:
-        reset_reason_str = "Deep sleep wake";
-        break;
-    case ESP_RST_BROWNOUT:
-        reset_reason_str = "Brownout reset";
-        break;
-    default:
-        reset_reason_str = "Unknown";
-        break;
-    }
+    const char *reset_reason_str = reset_reason_name(esp_reset_reason());
     ESP_LOGI(TAG, "PhotoFrame starting...");
 
     ESP_LOGI(TAG, "Free heap: %lu bytes, Largest free block: %lu bytes", esp_get_free_heap_size(),
@@ -724,6 +698,7 @@ void app_main(void)
     ESP_ERROR_CHECK(config_manager_init());
 
     debug_log_init();
+    heap_watch_start();
 
     const esp_app_desc_t *app_desc = esp_app_get_description();
     ESP_LOGI(TAG, "Firmware: %s (board %s)", app_desc->version, BOARD_HAL_NAME);

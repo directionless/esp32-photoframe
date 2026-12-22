@@ -24,6 +24,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "ha_integration.h"
+#include "heap_log.h"
 #include "http_upload.h"
 #include "nvs.h"
 #include "ota_policy.h"
@@ -312,6 +313,9 @@ static void ota_check_task(void *pvParameter)
     const uint32_t flags = (uint32_t) (uintptr_t) pvParameter;
 
     ESP_LOGI(TAG, "Checking for firmware updates...");
+    // The check is a TLS session to GitHub alongside the web server: the
+    // internal RAM low point of a button wake (#186)
+    heap_log(TAG, "before update check");
 
     set_ota_state(OTA_STATE_CHECKING, NULL);
 
@@ -320,6 +324,7 @@ static void ota_check_task(void *pvParameter)
 
     esp_err_t err = fetch_github_release_info(latest_version, sizeof(latest_version), download_url,
                                               sizeof(download_url));
+    heap_log(TAG, "after update check");
 
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to fetch release info");
