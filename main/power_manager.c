@@ -25,6 +25,7 @@
 #include "debug_log.h"
 #include "ha_integration.h"
 #include "heap_log.h"
+#include "heap_watch.h"
 #include "network_backoff.h"
 #include "periodic_tasks.h"
 #include "storage.h"
@@ -66,6 +67,7 @@ static void deadline_expired(void *arg)
     ESP_LOGE(TAG, "Stuck: %s still running after %lu s, restarting", s_deadline_what,
              (unsigned long) s_deadline_sec);
     heap_log(TAG, "when stuck");
+    heap_watch_log(TAG);
     esp_system_abort("hang guard: wake ran past its deadline");
 }
 
@@ -431,6 +433,7 @@ void power_manager_enter_sleep(void)
 
     // Awake time is what battery life depends on (#121)
     ESP_LOGI(TAG, "Awake for %lld ms this wake", (long long) (esp_timer_get_time() / 1000));
+    heap_watch_log(TAG);
 
     ESP_LOGI(TAG, "Preparing to enter deep sleep mode");
 

@@ -26,6 +26,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "heap_log.h"
+#include "heap_watch.h"
 #include "reset_reason.h"
 
 #ifdef CONFIG_EXT_RTC_ENABLED
@@ -697,6 +698,7 @@ void app_main(void)
     ESP_ERROR_CHECK(config_manager_init());
 
     debug_log_init();
+    heap_watch_start();
 
     const esp_app_desc_t *app_desc = esp_app_get_description();
     ESP_LOGI(TAG, "Firmware: %s (board %s)", app_desc->version, BOARD_HAL_NAME);

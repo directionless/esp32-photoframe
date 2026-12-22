@@ -645,3 +645,12 @@ add_executable(
 target_link_libraries(log_tail_test GTest::gtest_main)
 target_include_directories(log_tail_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main)
 gtest_discover_tests(log_tail_test)
+
+add_executable(
+  heap_watch_report_test
+  test_heap_watch_report.cpp
+  ../main/heap_watch_report.c
+)
+target_link_libraries(heap_watch_report_test GTest::gtest_main)
+target_include_directories(heap_watch_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main)
+gtest_discover_tests(heap_watch_report_test)

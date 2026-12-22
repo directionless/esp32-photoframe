@@ -15,6 +15,8 @@ set(SOURCES
     "ha_integration.c"
     "heap_log.c"
     "heap_report.c"
+    "heap_watch.c"
+    "heap_watch_report.c"
     "hostname.c"
     "http_server.c"
     "image_pick.c"

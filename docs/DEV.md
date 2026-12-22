@@ -251,6 +251,35 @@ crashed, or writes that failed), the next boot appends them, between
 and `[debug_log: end of the last boot's lines]`. Warnings and errors are
 written to the file as they happen.
 
+### Who holds internal RAM
+
+The heap lines (`Heap before fetch: internal ... free, ... largest, ... min`)
+show how low internal RAM went, not what holds it. A build with these in
+`sdkconfig.defaults` also says that:
+
+```
+CONFIG_HEAP_TASK_TRACKING=y
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=6144
+```
+
+It samples free internal RAM every 20 ms. At each new low, 2 KB or more below
+the last one, it records how much internal RAM each task's allocations hold
+and their largest blocks. Before deep sleep, or when the hang guard fires, it
+logs the lowest of those:
+
+```
+Internal RAM low point: 9120 free, 4096 largest, at 18233 ms (lowest ever 7692, between samples); held by:
+  wifi 34512 B in 52 blocks (largest 16384 6144 4096 1664)
+  ...
+  not in any task's blocks: 61234 B (allocator overhead, static allocations)
+```
+
+A block counts toward the task that allocated it: a task's stack toward the
+task that created it, and Wi-Fi's buffers toward the Wi-Fi or lwIP task.
+Tracking adds a few bytes to every allocation, and the sampling keeps the
+chip from light-sleeping, so this is a build for diagnosis, not for use.
+
 ### Common Issues
 
 **Build fails with component errors:**
